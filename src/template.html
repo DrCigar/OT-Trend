@@ -56,7 +56,8 @@ td.hot{color:var(--ver);font-weight:700}
 .heat th{text-align:center;border:0;padding:4px}
 .flags td{font-size:14px;vertical-align:top}
 .tag{display:inline-block;font-size:12.5px;font-weight:700;padding:2px 8px;border-radius:20px;background:var(--ver2);color:var(--ver);margin:1px 4px 1px 0;white-space:nowrap}
-.rbar{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 2.5em;gap:10px;align-items:center;font-size:14px;margin:7px 0}
+.rbar{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 6.5em;gap:10px;align-items:center;font-size:14px;margin:7px 0}
+.rbar .v{text-align:end;white-space:nowrap}.rbar .v small{color:var(--mut);font-weight:400}.rbar b.n{background:var(--line)}
 .rbar b{display:block;height:12px;border-radius:0 4px 4px 0;background:var(--ver)}
 .note{border-left:4px solid var(--ver);background:var(--ver2);padding:10px 14px;border-radius:0 8px 8px 0;font-size:14.5px;margin:12px 0}
 .empty{text-align:center;padding:60px 20px;border:2px dashed var(--line);border-radius:14px;margin:30px 0}
@@ -186,7 +187,7 @@ function analyze() {
         : { r: 0, o: Math.min(x.h, 8), t: Math.max(0, x.h - 8) };
       const rr = Math.min(dy.r, Math.max(0, 40 - W.reg));
       W.reg += rr; W.ot += dy.o + (dy.r - rr); W.dt += dy.t; W.hrs += x.h; W.days++;
-      x.shift = shift; x.aws = aws;
+      x.shift = shift; x.aws = aws; x.ot = dy.o + (dy.r - rr) + dy.t;
       x.flags = [];
       if (x.h > shift + 0.25) { W.l10++; x.flags.push(x.h > 12 ? 'Over 12 hrs' : `Past ${shift}-hr shift`); }
       if (x.h > 12) W.l12++;
@@ -270,7 +271,7 @@ function render() {
   <details><summary>Monthly heatmap and reasons</summary>
   <div class="two">
     <section><p class="cap" style="margin:0 0 8px">Average OT hours <b>per week</b>, by month (OT + double time ÷ weeks worked that month)</p><div class="scroll"><table class="heat" id="heat"></table></div></section>
-    <section><p class="cap" style="margin:0 0 8px">Reasons written in timecard notes: number of notes, for the selected range</p><div id="reasons"></div></section>
+    <section><p class="cap" style="margin:0 0 8px">What drove the OT: share of OT hours, by the reason written on that day's timecard (selected range)</p><div id="reasons"></div></section>
   </div></details>
 
   <details><summary>Flagged days this period</summary>
@@ -304,11 +305,13 @@ function render() {
     inc.map(e => `<tr><td style="text-align:left;border:0">${esc(first(e))}</td>${months.map(m => { const a = wk.filter(W => W.e === e && W.hrs > 0 && keyOf(W.w, 'm') === m); return cell(a.length ? a.reduce((x, W) => x + W.ot + W.dt, 0) / a.length : null); }).join('')}</tr>`).join('');
 
   // reasons
-  const cats = {}; let nn = 0;
-  for (const W of rng) for (const { n } of W.notes) { if (PUNCH_FIX.test(n) && !/\bOT\b/.test(n)) continue; const c = (NOTE_CATS.find(([, re]) => re.test(n)) || [null])[0]; if (!c) continue; cats[c] = (cats[c] || 0) + 1; nn++; }
-  const fixes = rng.reduce((a, W) => a + W.fix, 0), cmax = Math.max(1, ...Object.values(cats));
-  $('#reasons').innerHTML = (nn ? Object.entries(cats).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<div class="rbar"><span>${esc(k)}</span><span><b style="width:${v / cmax * 100}%"></b></span><span>${v}</span></div>`).join('') : '<p class="muted">No reasons written in this range.</p>') +
-    `<p class="cap" style="margin-top:12px">${fixes} timecard note${fixes === 1 ? '' : 's'} in range fix a missed or wrong punch.</p>`;
+  const cats = {}; let otAll = 0;
+  for (const x of A.days) { if (!(x.ot > 0) || monday(x.d) < from) continue; otAll += x.ot;
+    const n = x.notes.find(n => !(PUNCH_FIX.test(n) && !/\bOT\b/.test(n)) && NOTE_CATS.some(([, re]) => re.test(n)));
+    const c = n ? NOTE_CATS.find(([, re]) => re.test(n))[0] : 'No reason written'; cats[c] = (cats[c] || 0) + x.ot; }
+  const fixes = rng.reduce((a, W) => a + W.fix, 0), list = Object.entries(cats).sort((a, b) => (a[0] === 'No reason written') - (b[0] === 'No reason written') || b[1] - a[1]), cmax = Math.max(1e-9, ...Object.values(cats));
+  $('#reasons').innerHTML = (otAll ? list.map(([k, v]) => `<div class="rbar"><span>${esc(k)}</span><span><b class="${k === 'No reason written' ? 'n' : ''}" style="width:${v / cmax * 100}%"></b></span><span class="v"><strong>${pct(v / otAll)}</strong> <small>${f0(v)} hrs</small></span></div>`).join('') : '<p class="muted">No overtime in this range.</p>') +
+    `<p class="cap" style="margin-top:12px">${f0(otAll)} OT hours in range. ${fixes} timecard note${fixes === 1 ? '' : 's'} fix a missed or wrong punch.</p>`;
 
   // flags
   const fl = A.days.filter(x => period(monday(x.d)) === L.k && ((x.flags && x.flags.length) || x.notes.length)).sort((a, b) => a.d.localeCompare(b.d) || a.e.localeCompare(b.e));
