@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OT Trend Analysis</title>
+<meta name="claude:search" content="An overtime trend tracker for install technicians. Drop each pay-period Bamboo timesheet export to add it to the history; the page applies California overtime rules, including 4×10 alternative workweeks, and charts overtime by week, pay period or month with a per-person table and flags for long days and missed lunches. Black and vermilion branded dashboard, like a payroll or labor analytics report.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f0f0f);--ink:light-dark(#0f0f0f,#f1f1f1);--mut:light-dark(#5c5c5c,#a8a8a8);--line:light-dark(#e3e3e3,#2b2b2b);--card:light-dark(#f4f4f4,#1a1a1a);--ver:#EF4023;--ver2:light-dark(#fde4de,#3a1912);--ok:light-dark(#1f7a4d,#5fc48d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+.scroll{overflow-x:auto}
+header{background:#000;color:#fff;border-left:8px solid var(--ver)}
+header .in,main{max-width:1240px;margin:0 auto;padding:0 20px}
+header .in{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-block:14px;flex-wrap:wrap}
+header img{height:28px;display:block}
+header .t{font-size:13px;color:#bbb}
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+button,select,input{font:inherit;font-size:15px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 13px;min-height:44px}
+button{cursor:pointer;font-weight:600}
+button.pri{background:var(--ver);border-color:var(--ver);color:#fff}
+header button{background:#1d1d1d;color:#fff;border-color:#333}
+header button.pri{background:var(--ver);border-color:var(--ver)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--ver);outline-offset:2px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0;font-weight:500;background:var(--bg)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:700}
+h1{font-size:clamp(26px,4vw,40px);line-height:1.08;margin:26px 0 6px;letter-spacing:-.01em}
+.sub{color:var(--mut);margin:0 0 18px}
+h2{font-size:19px;margin:0 0 4px}
+.cap{color:var(--mut);font-size:14px;margin:0 0 12px}
+section{margin:26px 0}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.kpi{background:var(--card);border-radius:10px;padding:14px 16px}
+.kpi .v{font-size:30px;font-weight:800;line-height:1.05}
+.kpi .v small{font-size:14px;font-weight:600;color:var(--mut);margin-left:3px}
+.kpi .l{font-size:13.5px;color:var(--mut);margin-top:6px}
+.kpi .d{font-size:13.5px;font-weight:700;margin-top:4px}
+.up{color:var(--ver)}.down{color:var(--ok)}
+.card{border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13.5px;color:var(--mut);margin:6px 0 4px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+svg{display:block;width:100%;overflow:visible}
+svg text{font-family:Figtree,system-ui,sans-serif;fill:var(--mut)}
+.two{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:16px}
+table{width:100%;border-collapse:collapse;font-size:14.5px}
+th{text-align:right;font-size:13px;color:var(--mut);font-weight:600;padding:8px;border-bottom:2px solid var(--ink)}
+td{text-align:right;padding:8px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left}
+td .s{display:block;font-size:12.5px;color:var(--mut)}
+td.hot{color:var(--ver);font-weight:700}
+.heat td{text-align:center;font-size:13px;padding:6px 4px;border:2px solid var(--bg);font-weight:600}
+.heat th{text-align:center;border:0;padding:4px}
+.flags td{font-size:14px;vertical-align:top}
+.tag{display:inline-block;font-size:12.5px;font-weight:700;padding:2px 8px;border-radius:20px;background:var(--ver2);color:var(--ver);margin:1px 4px 1px 0;white-space:nowrap}
+.rbar{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 2.5em;gap:10px;align-items:center;font-size:14px;margin:7px 0}
+.rbar b{display:block;height:12px;border-radius:0 4px 4px 0;background:var(--ver)}
+.note{border-left:4px solid var(--ver);background:var(--ver2);padding:10px 14px;border-radius:0 8px 8px 0;font-size:14.5px;margin:12px 0}
+.empty{text-align:center;padding:60px 20px;border:2px dashed var(--line);border-radius:14px;margin:30px 0}
+.empty h1{margin-top:0}
+#drop{position:fixed;inset:0;background:rgba(239,64,35,.14);border:4px dashed var(--ver);display:none;place-items:center;font-size:26px;font-weight:800;color:var(--ver);z-index:30;pointer-events:none}
+body.dragging #drop{display:grid}
+dialog{border:0;border-radius:14px;padding:0;max-width:min(940px,96vw);width:100%;background:var(--bg);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog .h{background:#000;color:#fff;padding:14px 20px;font-weight:700;border-left:6px solid var(--ver)}
+dialog .b{padding:18px 20px}
+dialog .f{display:flex;gap:10px;justify-content:flex-end;padding:0 20px 18px;flex-wrap:wrap}
+dialog td input,dialog td select{min-height:38px;padding:6px 8px;font-size:15px}dialog td{padding:6px 5px}
+#tip{position:fixed;pointer-events:none;background:#0f0f0f;color:#fff;font-size:13px;line-height:1.45;padding:8px 10px;border-radius:7px;opacity:0;z-index:40;max-width:260px}
+.cov{display:flex;gap:2px;flex-wrap:wrap;margin:8px 0}
+.cov i{width:14px;height:14px;border-radius:3px;background:var(--line)}
+.cov i.y{background:var(--ver)}
+.muted{color:var(--mut)}
+details{border-top:1px solid var(--line);padding:14px 0}details summary{cursor:pointer;font-weight:700;font-size:16px;min-height:28px}details[open] summary{margin-bottom:12px}
+.kpi .v{font-size:34px}
+body.locked header .bar button{display:none}
+footer{color:var(--mut);font-size:13px;padding:30px 0 50px;border-top:1px solid var(--line);margin-top:30px}
+@media(max-width:820px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header><div class="in">
+  <div class="bar"><img src="logo.png" alt="POS360"><span class="t">Supply Chain Ops · Deployments Team</span></div>
+  <div class="bar">
+    <button id="setBtn" type="button">People and schedules</button>
+    <button id="dsBtn" type="button">Data sets</button>
+    <button id="copyBtn" type="button">Copy summary</button>
+    <button id="addBtn" class="pri" type="button">Add Bamboo file</button>
+    <input id="file" type="file" accept=".xlsx,.xls,.csv" hidden>
+  </div>
+</div></header>
+
+<main>
+  <div id="status" class="note" hidden></div>
+  <div id="app"><p class="sub" style="margin-top:30px">Loading overtime history…</p></div>
+  <footer id="foot" hidden>Drop the Bamboo "Timesheet Entries" export anywhere on this page to add a pay period. Overtime uses California rules: hours past 8 a day or 40 a week at 1.5×, past 12 a day at 2×. On a 4×10 alternative workweek, overtime starts past 10 a day; a 5th workday is all overtime. PTO and holiday hours count as paid, not worked.</footer>
+</main>
+
+<div id="drop">Drop the Bamboo timesheet file to add it</div>
+<div id="tip"></div>
+
+<dialog id="imp"><div class="h" id="impH">Add Bamboo file</div><div class="b" id="impB"></div><div class="f"><button type="button" id="impX">Cancel</button><button type="button" class="pri" id="impOk">Save to history</button></div></dialog>
+<dialog id="ds"><div class="h">Data sets</div><div class="b" id="dsB"></div><div class="f"><button type="button" id="dsX">Close</button><button type="button" class="pri" id="dsAdd">Add Bamboo file</button></div></dialog>
+<dialog id="set"><div class="h">People and schedules</div><div class="b" id="setB"></div><div class="f"><button type="button" id="setX">Cancel</button><button type="button" class="pri" id="setOk">Save</button></div></dialog>
+
+<script>
+window.addEventListener('error', e => { const s = document.getElementById('status'); if (s) { s.hidden = false; s.textContent = 'Page error: ' + (e.message || e.error); } });
+window.addEventListener('unhandledrejection', e => { const s = document.getElementById('status'); if (s) { s.hidden = false; s.textContent = 'Page error: ' + ((e.reason && (e.reason.message || e.reason.code)) || e.reason); } });
+const SEED_ROWS = __SEED__;
+const MODE = '__MODE__';   // 'rest' on Vercel (data behind /api with the team password), 'artifact' on claude.ai
+{
+// ---------- helpers ----------
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const pd = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const add = (s, n) => { const d = pd(s); d.setDate(d.getDate() + n); return ymd(d); };
+const monday = s => { const d = pd(s); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return ymd(d); };
+const ANCHOR = '2026-11-16';   // a known pay-period start (Monday); periods are 14 days
+const period = s => add(ANCHOR, Math.floor(Math.round((pd(s) - pd(ANCHOR)) / 864e5) / 14) * 14);
+const lab = s => MON[+s.slice(5, 7) - 1] + ' ' + +s.slice(8, 10);
+const labY = s => lab(s) + ', ' + s.slice(0, 4);
+const f0 = n => Math.round(n).toLocaleString(), f1 = n => (Math.round(n * 10) / 10).toFixed(1);
+const pct = n => Math.round(n * 100) + '%';
+const mins = t => { const m = /^(\d{1,2}):(\d{2})\s*([AP]M)$/i.exec(String(t || '').trim()); if (!m) return null; let h = +m[1] % 12; if (m[3].toUpperCase() === 'PM') h += 12; return h * 60 + +m[2]; };
+const first = n => (n.split(',')[1] || n).trim();
+const COLORS = ['#EF4023', '#2E6F8E', '#9C9C9C', '#F5A493', '#C98A1E', '#7A5BC7', '#1F7A4D', '#5C5C5C'];
+const darkInk = () => getComputedStyle(document.body).color;
+
+// people defaults (from the Oct 2026 overtime assessment). Unknown names are added when a file is saved.
+const DEFAULT_PEOPLE = {
+  'Alegria, Jae': { inc: true, sched: '4x10', from: '2026-01-19', role: 'Install tech' },
+  'Silvestre, Joshua': { inc: true, sched: '4x10', from: '2026-06-29', since: '2026-06-01', role: 'Install tech' },
+  'Howard, Lee': { inc: true, sched: '5x8', role: 'Install tech' },
+  'Osoria, Javier': { inc: true, sched: '4x10', from: '2026-08-03', role: 'Install tech' },
+  'Gallant, Sanford': { inc: true, sched: '4x10', from: '2026-08-03', role: 'Install tech' },
+  'Peralta, Hector': { inc: false, sched: '5x8', role: 'Warehouse' }, 'Washington, Jeremy': { inc: false, sched: '5x8', role: 'Warehouse' },
+  'Nguyen, Thang': { inc: false, sched: '5x8', role: 'Warehouse' }, 'Stallworth, Jaxson': { inc: false, sched: '5x8', role: 'Warehouse' },
+  'Morales, Edgar': { inc: false, sched: '5x8', role: 'Warehouse' },
+};
+
+// ---------- state ----------
+let db = null, rows = [], people = structuredClone(DEFAULT_PEOPLE), imports = [], view = { g: 'p', range: '12', mode: 'total' }, pending = null;
+try { Object.assign(view, JSON.parse(localStorage.getItem('otv') || '{}')); } catch (e) {}
+view.mode = 'total'; if (!['3', '12', 'all'].includes(view.range)) view.range = '12';
+const saveView = () => { try { localStorage.setItem('otv', JSON.stringify(view)); } catch (e) {} };
+const status = (msg, keep) => { const s = $('#status'); s.hidden = !msg; s.textContent = msg || ''; };
+
+// ---------- OT engine ----------
+const NOTE_CATS = [
+  ['Emergency or after-hours', /emergency|after hours|on-call|on call|late call|last minute|last-minute/i],
+  ['Drive time and travel', /drive|nor ?cal|trip|traffic|hours away|same day|travel/i],
+  ['Training', /training|ride.?along/i],
+  ['Long install, upgrade or visit', /deploy|install|upgrade|tech visit|station|kiosk|trouble ?shoot|extended/i],
+  ['Prep or wrap-up', /prep|pack|wrap up|build|finish/i],
+];
+const PUNCH_FIX = /forgot|missed|adjust|fix |mistaken|accidental|correct|manual entry|didn.t clock/i;
+
+function analyze() {
+  const days = {};
+  for (const [e, d, i, o, h, n] of rows) {
+    const p = people[e]; if (!p || !p.inc || (p.since && d < p.since)) continue;
+    const k = e + '|' + d, x = days[k] ??= { e, d, h: 0, pto: 0, segs: [], notes: [] };
+    if (/^pto$/i.test(i)) x.pto += h; else if (/holiday/i.test(i)) x.pto += h;
+    else if (h > 0) { x.h += h; const s = mins(i), t = mins(o); if (s != null) x.segs.push({ s, h }); }
+    if (n) x.notes.push(n);
+  }
+  const list = Object.values(days).sort((a, b) => a.e.localeCompare(b.e) || a.d.localeCompare(b.d));
+  const weeks = {};
+  for (const x of list) {
+    const w = monday(x.d), k = x.e + '|' + w, p = people[x.e];
+    const W = weeks[k] ??= { e: x.e, w, hrs: 0, reg: 0, ot: 0, dt: 0, pto: 0, days: 0, l10: 0, l12: 0, noMeal: 0, late: 0, exact: 0, fix: 0, notes: [] };
+    W.pto += x.pto;
+    if (x.h > 0) {
+      const aws = p.sched === '4x10' && p.from && w >= p.from, shift = aws ? 10 : 8;
+      const dy = !aws ? { r: Math.min(x.h, 8), o: Math.max(0, Math.min(x.h, 12) - 8), t: Math.max(0, x.h - 12) }
+        : W.days < 4 ? { r: Math.min(x.h, 10), o: Math.max(0, Math.min(x.h, 12) - 10), t: Math.max(0, x.h - 12) }
+        : { r: 0, o: Math.min(x.h, 8), t: Math.max(0, x.h - 8) };
+      const rr = Math.min(dy.r, Math.max(0, 40 - W.reg));
+      W.reg += rr; W.ot += dy.o + (dy.r - rr); W.dt += dy.t; W.hrs += x.h; W.days++;
+      x.shift = shift; x.aws = aws;
+      x.flags = [];
+      if (x.h > shift + 0.25) { W.l10++; x.flags.push(x.h > 12 ? 'Over 12 hrs' : `Past ${shift}-hr shift`); }
+      if (x.h > 12) W.l12++;
+      const segs = x.segs.sort((a, b) => a.s - b.s);
+      if (x.h > 6 && segs.length === 1) { W.noMeal++; x.flags.push('No lunch'); }
+      else if (x.h > 6 && segs.length > 1 && segs[0].h > 5.01) { W.late++; x.flags.push('Lunch after 5th hr'); }
+      if (Math.abs(x.h - shift) < 0.005) W.exact++;
+    }
+    for (const n of x.notes) { W.notes.push({ d: x.d, n }); if (PUNCH_FIX.test(n)) W.fix++; }
+  }
+  return { days: list, weeks: Object.values(weeks) };
+}
+
+// ---------- buckets ----------
+const keyOf = (w, g) => g === 'w' ? w : g === 'p' ? period(w) : add(w, 3).slice(0, 7);
+const nextKey = (k, g) => g === 'w' ? add(k, 7) : g === 'p' ? add(k, 14) : (() => { let [y, m] = k.split('-').map(Number); m++; if (m > 12) { m = 1; y++; } return `${y}-${pad(m)}`; })();
+const keyLab = (k, g) => g === 'm' ? MON[+k.slice(5) - 1] + " '" + k.slice(2, 4) : g === 'p' ? lab(k) + '–' + lab(add(k, 13)) : lab(k);
+function buckets(weeks, g, from) {
+  const by = {};
+  for (const W of weeks) { if (W.w < from) continue; const k = keyOf(W.w, g); const b = by[k] ??= { k, ot: 0, dt: 0, hrs: 0, pw: 0, per: {} }; b.ot += W.ot; b.dt += W.dt; b.hrs += W.hrs; if (W.hrs > 0) b.pw++; const q = b.per[W.e] ??= { ot: 0, hrs: 0, pw: 0 }; q.ot += W.ot + W.dt; q.hrs += W.hrs; if (W.hrs > 0) q.pw++; }
+  const keys = Object.keys(by).sort(); if (!keys.length) return [];
+  const out = []; for (let k = keys[0]; k <= keys[keys.length - 1]; k = nextKey(k, g)) out.push(by[k] || { k, ot: 0, dt: 0, hrs: 0, pw: 0, per: {}, gap: true });
+  return out;
+}
+
+// ---------- render ----------
+function render() {
+  const app = $('#app');
+  if (!rows.length) {
+    app.innerHTML = `<div class="empty"><h1>No overtime history yet</h1><p class="sub">Drop a Bamboo "Timesheet Entries" export here, or pick one with Add Bamboo file.</p>${seedBtn()}</div>`;
+    bindSeed(); return;
+  }
+  const A = analyze(), wk = A.weeks;
+  if (!wk.length) { app.innerHTML = `<div class="empty"><h1>No one is included</h1><p class="sub">Turn people on in People and schedules.</p></div>`; return; }
+  const lastW = wk.reduce((m, W) => W.w > m ? W.w : m, '');
+  const from = view.range === 'all' ? '0000' : (() => { const d = pd(lastW); d.setMonth(d.getMonth() - +view.range); return ymd(d); })();
+  const inc = Object.keys(people).filter(e => people[e].inc && wk.some(W => W.e === e)).sort();
+  const color = e => COLORS[Object.keys(people).filter(x => people[x].inc).sort().indexOf(e) % COLORS.length];
+
+  // pay periods for KPIs
+  const P = buckets(wk, 'p', '0000').filter(b => !b.gap);
+  const L = P[P.length - 1], prev = P[P.length - 2], hist = P.slice(-7, -1);
+  const tot = b => b.ot + b.dt, avg = hist.length ? hist.reduce((a, b) => a + tot(b), 0) / hist.length : null;
+  const chg = (a, b) => b ? (a - b) / b : null;
+  const dTxt = (c, vs) => c == null ? '' : `<div class="d ${c > 0.02 ? 'up' : c < -0.02 ? 'down' : 'muted'}">${c > 0 ? '▲' : c < 0 ? '▼' : '■'} ${pct(Math.abs(c))} vs ${vs}</div>`;
+  const Lw = wk.filter(W => period(W.w) === L.k), people12 = Lw.reduce((a, W) => a + W.l12, 0), meals = Lw.reduce((a, W) => a + W.noMeal + W.late, 0);
+  const cA = avg != null ? chg(tot(L), avg) : null;
+  const histLab = hist.length ? `${lab(hist[0].k)} – ${lab(add(hist[hist.length - 1].k, 13))}` : '';
+  const head = `${f0(tot(L))} OT hours, ${keyLab(L.k, 'p')}`;
+  const headSub = cA == null ? '' : `${Math.abs(cA) < 0.05 ? 'In line with' : (cA > 0 ? 'Up ' : 'Down ') + pct(Math.abs(cA)) + ' from'} the average of the ${hist.length} pay periods before it (${histLab}): ${f0(avg)} OT hours per period.`;
+
+  const B = buckets(wk, view.g, from);
+  const gaps = buckets(wk, 'p', '0000').filter(b => b.gap);
+  app.innerHTML = `
+  <h1>${esc(head)}</h1>
+  ${headSub ? `<p class="sub" style="color:var(--ink);font-size:17px;margin-bottom:2px">${esc(headSub)}</p>` : ''}
+  ${gaps.length ? `<p class="sub">Missing ${gaps.length} pay period${gaps.length > 1 ? 's' : ''}: ${esc(gaps.slice(-3).map(b => keyLab(b.k, 'p')).join(', '))}</p>` : '<p class="sub"></p>'}
+  <div class="kpis">
+    <div class="kpi"><div class="v">${f0(tot(L))}<small>hrs</small></div><div class="l">Overtime</div>${dTxt(chg(tot(L), prev && tot(prev)), prev ? keyLab(prev.k, 'p') : '')}</div>
+    <div class="kpi"><div class="v">${pct(tot(L) / (L.hrs || 1))}</div><div class="l">Of hours worked</div>${prev ? `<div class="d muted">${esc(keyLab(prev.k, 'p'))}: ${pct(tot(prev) / (prev.hrs || 1))}</div>` : ''}</div>
+    <div class="kpi"><div class="v">${f1(tot(L) / (L.pw || 1))}<small>hrs</small></div><div class="l">Per person, per week</div>${avg != null ? dTxt(chg(tot(L) / (L.pw || 1), hist.reduce((a, b) => a + tot(b), 0) / (hist.reduce((a, b) => a + b.pw, 0) || 1)), `${hist.length}-period avg`) : ''}</div>
+    <div class="kpi"><div class="v">${people12 + meals}</div><div class="l">Flags</div><div class="d muted">${people12} over 12 hrs · ${meals} lunch</div></div>
+  </div>
+
+  <section class="card">
+    <div class="bar" style="justify-content:space-between">
+      <div class="legend">${inc.map(e => `<span><i style="background:${color(e)}"></i>${esc(first(e))}</span>`).join('')}</div>
+      <div class="bar">
+        ${segc('g', [['w', 'Week'], ['p', 'Period'], ['m', 'Month']])}
+        ${segc('range', [['3', '3 mo'], ['12', '12 mo'], ['all', 'All']])}
+      </div>
+    </div>
+    <svg id="chart" height="280" role="img" aria-label="Overtime hours chart"></svg>
+  </section>
+
+  <section>
+    <h2>By person</h2>
+    <div class="scroll"><table class="stack" id="ppl"></table></div>
+  </section>
+
+  <details><summary>Monthly heatmap and reasons</summary>
+  <div class="two">
+    <section><div class="scroll"><table class="heat" id="heat"></table></div></section>
+    <section><div id="reasons"></div></section>
+  </div></details>
+
+  <details><summary>Flagged days this period</summary>
+    <div class="scroll"><table class="flags stack" id="flags"></table></div>
+  </details>`;
+
+  // segmented controls
+  for (const b of app.querySelectorAll('.seg button')) b.onclick = () => { view[b.dataset.k] = b.dataset.v; saveView(); render(); };
+
+  // chart
+  const svg = $('#chart'); const draw = () => chart(svg, B, inc, color); draw();
+  const ro = new ResizeObserver(draw); ro.observe(svg);
+
+  // people table
+  const rng = wk.filter(W => W.w >= from);
+  const rowsP = inc.map(e => {
+    const lw = Lw.filter(W => W.e === e && W.hrs > 0), rw = rng.filter(W => W.e === e && W.hrs > 0 && period(W.w) !== L.k);
+    const s = (a, f) => a.reduce((x, W) => x + f(W), 0), n = a => a.length || 1;
+    const lOT = s(lw, W => W.ot + W.dt) / n(lw), rOT = rw.length ? s(rw, W => W.ot + W.dt) / rw.length : null;
+    const p = people[e];
+    return { e, p, lw, lHrs: s(lw, W => W.hrs) / n(lw), lOT, rOT, l12: s(lw, W => W.l12), long: s(lw, W => W.l10), meal: s(lw, W => W.noMeal + W.late), exact: s(lw, W => W.exact), days: s(lw, W => W.days), pto: s(Lw.filter(W => W.e === e), W => W.pto) };
+  }).sort((a, b) => b.lOT - a.lOT);
+  $('#ppl').innerHTML = `<thead><tr><th>Person</th><th>OT/wk</th><th>Average</th><th>Change</th><th>Flags</th></tr></thead><tbody>` +
+    rowsP.map(r => { const c = r.rOT != null && r.rOT > 0 ? (r.lOT - r.rOT) / r.rOT : null;
+      return `<tr><td><b>${esc(first(r.e))}</b><span class="s">${r.p.sched === '4x10' ? '4×10' : '5×8'}</span></td><td class="${r.lOT >= 5 ? 'hot' : ''}">${r.lw.length ? f1(r.lOT) : '–'}</td><td>${r.rOT == null ? '–' : f1(r.rOT)}</td><td class="${c > 0.1 ? 'up' : c < -0.1 ? 'down' : ''}">${c == null || !r.lw.length ? '–' : (c > 0 ? '+' : '') + pct(c)}</td><td class="${r.l12 + r.meal ? 'hot' : ''}">${r.l12 + r.meal || '–'}</td></tr>`; }).join('') + '</tbody>';
+
+  // heatmap by month
+  const months = buckets(wk, 'm', from).map(b => b.k);
+  const cell = v => v == null ? '<td class="muted">–</td>' : `<td style="background:${heatC(v)};color:${v >= 5 ? '#fff' : v >= 0.25 ? '#0f0f0f' : 'inherit'}">${f1(v)}</td>`;
+  $('#heat').innerHTML = `<tr><th></th>${months.map(m => `<th>${MON[+m.slice(5) - 1]}${m.endsWith('-01') ? "<br>'" + m.slice(2, 4) : ''}</th>`).join('')}</tr>` +
+    inc.map(e => `<tr><td style="text-align:left;border:0">${esc(first(e))}</td>${months.map(m => { const a = wk.filter(W => W.e === e && W.hrs > 0 && keyOf(W.w, 'm') === m); return cell(a.length ? a.reduce((x, W) => x + W.ot + W.dt, 0) / a.length : null); }).join('')}</tr>`).join('');
+
+  // reasons
+  const cats = {}; let nn = 0;
+  for (const W of rng) for (const { n } of W.notes) { if (PUNCH_FIX.test(n) && !/\bOT\b/.test(n)) continue; const c = (NOTE_CATS.find(([, re]) => re.test(n)) || [null])[0]; if (!c) continue; cats[c] = (cats[c] || 0) + 1; nn++; }
+  const fixes = rng.reduce((a, W) => a + W.fix, 0), cmax = Math.max(1, ...Object.values(cats));
+  $('#reasons').innerHTML = (nn ? Object.entries(cats).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<div class="rbar"><span>${esc(k)}</span><span><b style="width:${v / cmax * 100}%"></b></span><span>${v}</span></div>`).join('') : '<p class="muted">No reasons written in this range.</p>') +
+    `<p class="cap" style="margin-top:12px">${fixes} timecard note${fixes === 1 ? '' : 's'} in range fix a missed or wrong punch.</p>`;
+
+  // flags
+  const fl = A.days.filter(x => period(monday(x.d)) === L.k && ((x.flags && x.flags.length) || x.notes.length)).sort((a, b) => a.d.localeCompare(b.d) || a.e.localeCompare(b.e));
+  $('#flags').innerHTML = fl.length ? `<thead><tr><th>Date</th><th>Person</th><th>Hours</th><th>Flag</th><th style="text-align:left">Note</th></tr></thead><tbody>` + fl.map(x => `<tr><td>${esc(lab(x.d))}</td><td>${esc(first(x.e))}</td><td>${x.h ? f1(x.h) : (x.pto ? 'PTO' : '–')}</td><td>${(x.flags || []).map(t => `<span class="tag">${esc(t)}</span>`).join('') || '<span class="muted">–</span>'}</td><td style="text-align:left">${esc(x.notes.join(' / '))}</td></tr>`).join('') + '</tbody>'
+    : '<tr><td class="muted">Nothing flagged this period.</td></tr>';
+
+  // imports
+  render.summary = { head: head + (headSub ? '. ' + headSub : ''), L, prev, avg, rowsP, inc };
+}
+const heatC = v => v < 0.25 ? 'var(--card)' : v < 1 ? '#fde4de' : v < 2.5 ? '#f9c0b1' : v < 5 ? '#f5927b' : v < 8 ? '#EF4023' : '#a82a14';
+const segc = (k, opts) => `<div class="seg" role="group">${opts.map(([v, t]) => `<button type="button" data-k="${k}" data-v="${v}" aria-pressed="${view[k] === v}">${t}</button>`).join('')}</div>`;
+
+function chart(svg, B, inc, color) {
+  const W = svg.clientWidth || 800, H = 300, m = { l: 40, r: 8, t: 14, b: 34 };
+  const per = view.mode === 'per';
+  const val = (b, e) => { const q = b.per[e]; if (!q) return 0; return per ? q.ot / (b.pw || 1) : q.ot; };
+  const tot = b => inc.reduce((a, e) => a + val(b, e), 0);
+  const max = Math.max(1, ...B.map(tot)), step = [1, 2, 5, 10, 20, 25, 50, 100, 200].find(s => max / s <= 5) || 500, top = Math.ceil(max / step) * step;
+  const iw = W - m.l - m.r, ih = H - m.t - m.b, bw = iw / Math.max(1, B.length), gap = Math.min(10, bw * 0.25);
+  const y = v => m.t + ih - v / top * ih;
+  let s = `<defs><pattern id="hz" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="transparent"/><line x1="0" y1="0" x2="0" y2="6" stroke="currentColor" stroke-width="1.5" opacity=".25"/></pattern></defs>`;
+  for (let v = 0; v <= top + 1e-9; v += step) s += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="currentColor" opacity="${v ? .12 : .4}"/><text x="${m.l - 6}" y="${y(v) + 4}" text-anchor="end" font-size="12">${v}</text>`;
+  const every = Math.ceil(B.length / Math.max(1, Math.floor(iw / 70)));
+  B.forEach((b, i) => {
+    const x = m.l + i * bw + gap / 2, w = Math.max(1, bw - gap);
+    if (b.gap) s += `<rect x="${x}" y="${m.t}" width="${w}" height="${ih}" fill="url(#hz)"/>`;
+    else { let base = 0; for (const e of inc) { const v = val(b, e); if (v <= 0) continue; s += `<rect x="${x}" y="${y(base + v)}" width="${w}" height="${Math.max(0, y(base) - y(base + v) - (base ? 1 : 0))}" fill="${color(e)}"/>`; base += v; }
+      if (bw > 26 && base > 0) s += `<text x="${x + w / 2}" y="${y(base) - 5}" text-anchor="middle" font-size="11.5" font-weight="700" style="fill:var(--ink)">${f0(base)}</text>`; }
+    if (i % every === 0) s += `<text x="${x + w / 2}" y="${H - m.b + 18}" text-anchor="middle" font-size="12">${esc(view.g === 'p' ? lab(b.k) : keyLab(b.k, view.g))}</text>`;
+    s += `<rect class="h" data-i="${i}" x="${m.l + i * bw}" y="${m.t}" width="${bw}" height="${ih}" fill="transparent"/>`;
+  });
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.color = darkInk(); svg.innerHTML = s;
+  for (const h of svg.querySelectorAll('.h')) tipOn(h, () => { const b = B[+h.dataset.i]; if (b.gap) return `<b>${esc(keyLab(b.k, view.g))}</b><br>No timecards loaded`;
+    return `<b>${esc(keyLab(b.k, view.g))}</b><br>OT + DT: <b>${f1(b.ot + b.dt)} hrs</b> (${pct((b.ot + b.dt) / (b.hrs || 1))} of ${f0(b.hrs)} hrs)<br>Double time: ${f1(b.dt)}<br>` + inc.filter(e => b.per[e]).map(e => `${esc(first(e))}: ${f1(b.per[e].ot)}`).join(' · '); });
+}
+const tip = $('#tip');
+function tipOn(el, html) { el.addEventListener('mousemove', ev => { tip.innerHTML = html(); tip.style.opacity = 1; tip.style.left = Math.min(ev.clientX + 14, innerWidth - 270) + 'px'; tip.style.top = ev.clientY + 14 + 'px'; }); el.addEventListener('mouseleave', () => tip.style.opacity = 0); }
+
+// ---------- reading a Bamboo file ----------
+function toDate(v) {
+  if (v == null || v === '') return null;
+  if (typeof v === 'number') { const d = new Date(Date.UTC(1899, 11, 30) + Math.round(v) * 864e5); return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`; }
+  const s = String(v).trim(); let m;
+  if ((m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s))) return `${m[1]}-${m[2]}-${m[3]}`;
+  if ((m = /^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/.exec(s))) return `${m[3].length === 2 ? '20' + m[3] : m[3]}-${pad(m[1])}-${pad(m[2])}`;
+  return null;
+}
+function readFile(buf, name) {
+  const wb = XLSX.read(buf, { type: 'array' });
+  for (const sn of wb.SheetNames) {
+    const grid = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, raw: false, defval: null });
+    const hi = grid.findIndex(r => r && r.some(c => /employee name/i.test(c || '')) && r.some(c => /^date$/i.test(String(c || '').trim())));
+    if (hi < 0) continue;
+    const H = grid[hi].map(c => String(c || '').trim().toLowerCase()), col = k => H.findIndex(h => h.startsWith(k));
+    const c = { e: col('employee name'), d: col('date'), i: col('clock in'), o: col('clock out'), h: col('total'), n: col('note') };
+    if (c.i < 0 || c.h < 0) continue;
+    const out = [], span = {};
+    for (const r of grid.slice(hi + 1)) {
+      const e = String(r[c.e] || '').trim(), d = toDate(r[c.d]); if (!e || !d) continue;
+      const sp = span[e] ??= [d, d]; if (d < sp[0]) sp[0] = d; if (d > sp[1]) sp[1] = d;
+      const i = String(r[c.i] ?? '').trim(), o = String(r[c.o] ?? '').trim();
+      if (!i || i === '--' || /clocked in/i.test(o)) continue;
+      const h = Math.round(parseFloat(String(r[c.h] ?? '').replace(/,/g, '')) * 100) / 100 || 0;
+      out.push([e, d, i, o, h, c.n >= 0 && r[c.n] ? String(r[c.n]).replace(/\r/g, '').trim() : '']);
+    }
+    return { name, rows: out, span };
+  }
+  throw new Error('This file has no "Employee Name" and "Date" columns. Use the Bamboo Timesheet Entries export.');
+}
+
+let xlsxP = null;
+const loadXLSX = () => xlsxP ??= new Promise((ok, no) => { if (window.XLSX) return ok(); const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = ok; s.onerror = () => { xlsxP = null; no(new Error('The spreadsheet reader could not load. Check your connection and try again.')); }; document.head.appendChild(s); });
+async function takeFile(f) {
+  if (!f) return;
+  status('Reading ' + f.name + '…');
+  try { await loadXLSX(); } catch (e) { status(e.message); return; }
+  status('');
+  try { pending = readFile(await f.arrayBuffer(), f.name); } catch (e) { status(e.message || 'Could not read that file.'); return; }
+  const names = Object.keys(pending.span).sort();
+  if (!names.length) { status('No timecard rows found in that file.'); return; }
+  const from = names.reduce((m, e) => pending.span[e][0] < m ? pending.span[e][0] : m, '9999'), to = names.reduce((m, e) => pending.span[e][1] > m ? pending.span[e][1] : m, '');
+  pending.from = from; pending.to = to;
+  const replaced = rows.filter(r => pending.span[r[0]] && r[1] >= pending.span[r[0]][0] && r[1] <= pending.span[r[0]][1]).length;
+  $('#impH').textContent = 'Add ' + f.name;
+  $('#impB').innerHTML = `<p style="margin-top:0"><b>${esc(labY(from))} – ${esc(labY(to))}</b> · ${pending.rows.length} punches · ${names.length} people.${replaced ? ` Replaces ${replaced} punches already saved for these people and dates.` : ''}</p>
+    <div class="scroll"><table><thead><tr><th>Person</th><th>Hours</th><th>Include</th><th>Schedule</th><th>4×10 from</th></tr></thead><tbody>${names.map((e, k) => { const p = people[e] || { inc: true, sched: '5x8', role: 'Install tech', isNew: true };
+      return `<tr><td>${esc(e)}${p.isNew ? ' <span class="tag">new</span>' : ''}</td><td>${f1(pending.rows.filter(r => r[0] === e).reduce((a, r) => a + (/^\d/.test(r[2]) ? r[4] : 0), 0))}</td><td><input type="checkbox" data-k="${k}" class="pi" ${p.inc ? 'checked' : ''} aria-label="Include ${esc(e)}"></td><td><select class="ps" data-k="${k}"><option value="5x8" ${p.sched !== '4x10' ? 'selected' : ''}>5×8</option><option value="4x10" ${p.sched === '4x10' ? 'selected' : ''}>4×10</option></select></td><td><input type="date" class="pf" data-k="${k}" value="${esc(p.from || '')}"></td></tr>`; }).join('')}</tbody></table></div>
+    ${db ? '' : '<p class="note">History storage is not available in this view, so this file is analyzed for this visit only.</p>'}`;
+  pending.names = names;
+  $('#impOk').textContent = db ? 'Save to history' : 'Analyze';
+  $('#imp').showModal();
+}
+
+async function saveImport() {
+  const P = pending; if (!P) return;
+  const btn = $('#impOk'); btn.disabled = true; btn.textContent = 'Saving…';
+  const np = structuredClone(people);
+  P.names.forEach((e, k) => { const q = np[e] ??= { role: 'Install tech' }; q.inc = $(`.pi[data-k="${k}"]`).checked; q.sched = $(`.ps[data-k="${k}"]`).value; q.from = $(`.pf[data-k="${k}"]`).value || undefined; delete q.isNew; if (!q.from) delete q.from; });
+  const inFile = r => P.span[r[0]] && r[1] >= P.span[r[0]][0] && r[1] <= P.span[r[0]][1];
+  const dsId = 'f' + Date.now().toString(36), mine = P.rows.map(r => [r[0], r[1], r[2], r[3], r[4], r[5], dsId]);
+  const rec = { file: P.name, from: P.from, to: P.to, people: P.names, rows: P.rows.length, at: new Date().toISOString() };
+  try {
+    if (MODE === 'rest') { await rest.post({ action: 'import', span: P.span, rows: mine, rec: { id: dsId, ...rec }, people: np }); pending = null; $('#imp').close(); render(); btn.disabled = false; btn.textContent = 'Save to history'; return; }
+    if (db && seedMode) { await saveSeed(); seedMode = false; }
+    if (db) {
+      const months = [...new Set(P.rows.map(r => r[1].slice(0, 7)).concat(Object.values(P.span).flatMap(([a, b]) => [a.slice(0, 7), b.slice(0, 7)])))].sort();
+      for (const m of months) {
+        const ref = db.doc('entries/' + m), snap = await ref.get();
+        const cur = snap.exists ? (snap.data().rows || []) : [];
+        const next = cur.filter(r => !inFile(r)).concat(mine.filter(r => r[1].slice(0, 7) === m));
+        await ref.set({ rows: next, updatedAt: new Date().toISOString() });
+      }
+      await db.doc('config/people').set({ people: np, updatedAt: new Date().toISOString() });
+      await db.doc('imports/' + dsId).set(rec);
+      await load();
+    } else { rows = rows.filter(r => !inFile(r)).concat(mine); imports.unshift({ id: dsId, ...rec }); }
+    people = np; pending = null; $('#imp').close(); if (!seedMode) status(''); render();
+  } catch (e) { status('Could not save: ' + (e.code === 'invalid_argument' ? 'you may not have edit access to this page.' : e.code === 'quota_exceeded' ? 'storage is full.' : (e.message || e.code || 'unknown error'))); }
+  btn.disabled = false; btn.textContent = 'Save to history';
+}
+
+// ---------- data sets ----------
+const monthsBetween = (a, b) => { const out = []; for (let k = a.slice(0, 7); k <= b.slice(0, 7); k = nextKey(k, 'm')) out.push(k); return out; };
+function openDatasets() {
+  const live = id => rows.filter(r => r[6] === id).length;
+  const per = buckets(analyze().weeks, 'p', '0000');
+  $('#dsB').innerHTML = `${seedMode ? '<p class="note" style="margin-top:0">Nothing is saved yet. These rows show until you save.</p>' : ''}
+    ${imports.length ? `<div class="scroll"><table class="stack"><thead><tr><th>File</th><th>Dates</th><th>People</th><th>Rows</th><th>Added</th><th></th></tr></thead><tbody>${imports.map((d, k) => `<tr><td style="text-align:left">${esc(d.file)}</td><td>${esc(lab(d.from) + ' – ' + labY(d.to))}</td><td>${esc((d.people || []).map(first).join(', '))}</td><td>${live(d.id)}${live(d.id) < d.rows ? `<span class="s">of ${d.rows}; some replaced by newer files</span>` : ''}</td><td>${d.at ? esc(new Date(d.at).toLocaleDateString()) : '–'}</td><td><button type="button" class="rm" data-k="${k}">Remove</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No data sets yet. Add a Bamboo file.</p>'}
+    <p class="cap" style="margin:14px 0 6px">Pay periods: red = loaded, grey = missing</p>
+    <div class="cov">${per.map(b => `<i class="${b.gap ? '' : 'y'}" title="${esc(keyLab(b.k, 'p'))}${b.gap ? ' · missing' : ''}"></i>`).join('')}</div>
+    <p class="cap">Removing a file takes out its rows. Data an older file had for the same dates is not brought back; add that file again if you need it.</p>`;
+  for (const b of $('#dsB').querySelectorAll('.rm')) b.onclick = () => {
+    if (b.dataset.sure) return removeDataset(imports[+b.dataset.k], b);
+    b.dataset.sure = 1; b.textContent = 'Confirm remove'; b.classList.add('pri');
+  };
+  if (!$('#ds').open) $('#ds').showModal();
+}
+async function removeDataset(d, btn) {
+  btn.disabled = true; btn.textContent = 'Removing…';
+  try {
+    if (MODE === 'rest') { await rest.post({ action: 'remove', id: d.id }); }
+    else if (db && !seedMode) {
+      for (const m of monthsBetween(d.from, d.to)) {
+        const ref = db.doc('entries/' + m), snap = await ref.get(); if (!snap.exists) continue;
+        const cur = snap.data().rows || [], next = cur.filter(r => r[6] !== d.id);
+        if (next.length === cur.length) continue;
+        if (next.length) await ref.set({ rows: next, updatedAt: new Date().toISOString() }); else await ref.delete();
+      }
+      await db.doc('imports/' + d.id).delete();
+      await load();
+      if (!rows.length) { rows = []; imports = []; }
+    } else {
+      rows = rows.filter(r => r[6] !== d.id); imports = imports.filter(x => x.id !== d.id);
+      if (d.id === 'seed') { seedMode = false; status(''); }
+    }
+    render(); openDatasets();
+  } catch (e) { status('Could not remove: ' + (e.code === 'invalid_argument' ? 'you may not have edit access to this page.' : (e.message || e.code))); btn.disabled = false; btn.textContent = 'Remove'; }
+}
+
+// ---------- people and schedules ----------
+function openSettings() {
+  const names = Object.keys(people).filter(e => people[e].manual || rows.some(r => r[0] === e)).sort((a, b) => (people[b].inc - people[a].inc) || a.localeCompare(b));
+  $('#setB').innerHTML = `<p class="cap">Who counts, and each person's schedule. A 4×10 starts with the first week of 10-hour days, not the hire date. "Count from" skips earlier timecards (for example, before someone moved into the field).</p>
+  <div class="scroll"><table><thead><tr><th>Person</th><th>Include</th><th>Role</th><th>Schedule</th><th>4×10 from</th><th>Count from</th></tr></thead><tbody>${names.map((e, k) => { const p = people[e];
+    return `<tr><td>${esc(e)}</td><td><input type="checkbox" class="si" data-k="${k}" ${p.inc ? 'checked' : ''} aria-label="Include ${esc(e)}"></td><td><input class="sr" data-k="${k}" value="${esc(p.role || '')}" style="width:7.5em"></td><td><select class="ss" data-k="${k}"><option value="5x8" ${p.sched !== '4x10' ? 'selected' : ''}>5×8</option><option value="4x10" ${p.sched === '4x10' ? 'selected' : ''}>4×10</option></select></td><td><input type="date" class="sf" data-k="${k}" value="${esc(p.from || '')}"></td><td><input type="date" class="sn" data-k="${k}" value="${esc(p.since || '')}"></td></tr>`; }).join('')}
+    <tr><td colspan="6" style="text-align:left;padding-top:16px"><b>Add a tech</b> <span class="muted">· name exactly as Bamboo shows it, Last, First</span></td></tr>
+    <tr><td><input id="nn" placeholder="Last, First" style="width:11em"></td><td><input type="checkbox" id="ni" checked aria-label="Include new tech"></td><td><input id="nr" value="Install tech" style="width:7.5em"></td><td><select id="ns"><option value="5x8">5×8</option><option value="4x10">4×10</option></select></td><td><input type="date" id="nf"></td><td><input type="date" id="nd"></td></tr></tbody></table></div>`;
+  openSettings.names = names; $('#set').showModal();
+}
+async function saveSettings() {
+  const np = structuredClone(people);
+  openSettings.names.forEach((e, k) => { const q = np[e]; q.inc = $(`.si[data-k="${k}"]`).checked; q.role = $(`.sr[data-k="${k}"]`).value.trim(); q.sched = $(`.ss[data-k="${k}"]`).value; const f = $(`.sf[data-k="${k}"]`).value, s = $(`.sn[data-k="${k}"]`).value; if (f) q.from = f; else delete q.from; if (s) q.since = s; else delete q.since; });
+  const nn = $('#nn').value.trim();
+  if (nn) { if (!/,/.test(nn)) { status('Enter the new name as Last, First, the way Bamboo shows it.'); return; } const q = np[nn] ??= {}; Object.assign(q, { inc: $('#ni').checked, role: $('#nr').value.trim(), sched: $('#ns').value, manual: true }); const f = $('#nf').value, s = $('#nd').value; if (f) q.from = f; if (s) q.since = s; }
+  try { if (MODE === 'rest') await rest.post({ action: 'people', people: np }); else { if (db) await db.doc('config/people').set({ people: np, updatedAt: new Date().toISOString() }); people = np; } $('#set').close(); render(); }
+  catch (e) { status('Could not save settings: ' + (e.message || e.code)); }
+}
+
+// ---------- copy summary ----------
+async function copySummary() {
+  const S = render.summary; if (!S) return;
+  const t = [S.head, '', ...S.rowsP.map(r => `• ${first(r.e)}: ${r.lw.length ? f1(r.lOT) + ' OT hrs/wk' : 'no hours'}${r.rOT != null && r.lw.length ? ` (avg ${f1(r.rOT)})` : ''}${r.l12 ? `, ${r.l12} day(s) over 12 hrs` : ''}${r.meal ? `, ${r.meal} lunch flag(s)` : ''}`)].join('\n');
+  try { await navigator.clipboard.writeText(t); status('Summary copied.'); setTimeout(() => status(''), 2500); } catch (e) { status('Copy was blocked. Select the headline and copy it manually.'); }
+}
+
+// ---------- starting history ----------
+const seedBtn = () => '';   // the starting history now loads on its own (see seedBanner)
+function bindSeed() { const b = $('#seed'); if (!b) return; b.onclick = async () => {
+  b.disabled = true; b.textContent = 'Saving…';
+  try { if (MODE === 'rest') await rest.post({ action: 'saveSeed' }); else { await saveSeed(); await load(); seedMode = false; status(''); } render(); }
+  catch (e) { status('Could not save history: ' + (e.code === 'invalid_argument' ? 'you may not have edit access to this page.' : (e.message || e.code))); b.disabled = false; b.textContent = 'Try again'; }
+}; }
+// the starting history is shown on its own when nothing is saved yet; saving it is one click (or happens with the first file saved)
+let seedMode = false, seedRows = [];
+const SEED_DS = () => ({ id: 'seed', file: 'Starting history (Oct 2026 assessment + Nov 16–29 Bamboo file)', from: seedRows.reduce((m, r) => r[1] < m ? r[1] : m, '9999'), to: seedRows.reduce((m, r) => r[1] > m ? r[1] : m, ''), people: [...new Set(seedRows.map(r => r[0]))], rows: seedRows.length, at: null });
+function readSeed() { seedRows = Array.isArray(SEED_ROWS) ? SEED_ROWS.map(r => [r[0], r[1], r[2], r[3], r[4], r[5], 'seed']) : []; return seedRows; }
+async function saveSeed() {
+  const live = await db.collection('entries').get();
+  if (live.size) return;   // something is already saved: never overwrite it with the starting history
+  const by = {}; for (const r of seedRows) (by[r[1].slice(0, 7)] ??= []).push(r);
+  for (const m of Object.keys(by).sort()) await db.doc('entries/' + m).set({ rows: by[m], updatedAt: new Date().toISOString() });
+  await db.doc('config/people').set({ people, updatedAt: new Date().toISOString() });
+  const { id, ...rec } = SEED_DS(); await db.doc('imports/seed').set({ ...rec, at: new Date().toISOString() });
+}
+function seedBanner() {
+  const s = $('#status'); s.hidden = false;
+  s.innerHTML = (MODE === 'rest' || db) ? 'History not saved yet. <button type="button" class="pri" id="seed" style="margin-left:8px">Save</button>'
+    : 'Saving isn\'t available here (' + (getDb.why || 'unknown') + ' · ' + location.host + '). Open the page from claude.ai in your web browser to save.';
+  bindSeed();
+}
+
+// ---------- storage ----------
+// claude.ai adds window.claude a moment after the page starts: wait for it (up to 15 s) before asking for the database
+async function getDb() {
+  for (let i = 0; i < 150 && !(window.claude && window.claude.use); i++) await new Promise(r => setTimeout(r, 100));
+  if (!(window.claude && window.claude.use)) { getDb.why = 'no-runtime'; return null; }
+  try { const d = await window.claude.use('db'); if (!d) getDb.why = 'not-granted'; return d; } catch (e) { getDb.why = 'error: ' + (e.code || e.message); return null; }
+}
+
+// ---------- Vercel API (MODE rest) ----------
+const KEY = 'otkey';
+const getKey = () => { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } };
+const rest = {
+  async req(method, body) {
+    const r = await fetch('/api/data', { method, headers: { 'content-type': 'application/json', 'x-ot-key': getKey() }, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 401) { signIn('That password did not work.'); throw Object.assign(new Error('Sign in first.'), { quiet: true }); }
+    if (!r.ok) throw new Error(j.error || 'Server error ' + r.status);
+    applyState(j); return j;
+  },
+  get() { return this.req('GET'); },
+  post(b) { return this.req('POST', b); },
+};
+function applyState(s) {
+  document.body.classList.remove('locked');
+  rows = s.rows || []; imports = s.imports || [];
+  people = Object.assign(structuredClone(DEFAULT_PEOPLE), s.people || {});
+  for (const r of rows) if (!people[r[0]]) people[r[0]] = { inc: false, sched: '5x8', role: '' };
+  seedMode = !s.saved; if (seedMode) seedBanner(); else status('');
+}
+function signIn(msg) {
+  document.body.classList.add('locked');
+  $('#app').innerHTML = `<form id="si" class="empty" style="max-width:420px;margin:60px auto"><h1 style="font-size:28px">Team password</h1>${msg ? `<p class="up">${esc(msg)}</p>` : '<p class="sub">Supply Chain Ops · Deployments Team</p>'}<p><input id="pw" type="password" autocomplete="current-password" aria-label="Team password" style="width:100%"></p><button class="pri" type="submit" style="width:100%">Open</button></form>`;
+  $('#si').onsubmit = async e => { e.preventDefault(); try { localStorage.setItem(KEY, $('#pw').value); } catch (x) {} try { await rest.get(); render(); } catch (x) { if (!x.quiet) status(x.message); } };
+  $('#pw').focus();
+}
+
+// ---------- load ----------
+async function load() {
+  const [ent, cfg, imp] = await Promise.all([db.collection('entries').get(), db.doc('config/people').get(), db.collection('imports').orderBy('at', 'desc').limit(50).get()]);
+  const saved = ent.docs.flatMap(d => (d.data().rows || []));
+  if (saved.length) { rows = saved; seedMode = false; status(''); }
+  if (cfg.exists) people = Object.assign(structuredClone(DEFAULT_PEOPLE), cfg.data().people || {});
+  for (const r of rows) if (!people[r[0]]) people[r[0]] = { inc: false, sched: '5x8', role: '' };
+  if (imp.docs.length) imports = imp.docs.map(d => ({ id: d.id, ...d.data() }));
+}
+
+// ---------- wiring ----------
+$('#addBtn').onclick = () => $('#file').click();
+$('#file').onchange = e => { takeFile(e.target.files[0]); e.target.value = ''; };
+$('#impX').onclick = () => { pending = null; $('#imp').close(); };
+$('#impOk').onclick = saveImport;
+$('#setBtn').onclick = openSettings; $('#setX').onclick = () => $('#set').close(); $('#setOk').onclick = saveSettings;
+$('#copyBtn').onclick = copySummary;
+$('#dsBtn').onclick = openDatasets; $('#dsX').onclick = () => $('#ds').close(); $('#dsAdd').onclick = () => { $('#ds').close(); $('#file').click(); };
+let dc = 0;
+addEventListener('dragenter', e => { if ([...(e.dataTransfer?.types || [])].includes('Files')) { dc++; document.body.classList.add('dragging'); } });
+addEventListener('dragleave', () => { if (--dc <= 0) { dc = 0; document.body.classList.remove('dragging'); } });
+addEventListener('dragover', e => e.preventDefault());
+addEventListener('drop', e => { e.preventDefault(); dc = 0; document.body.classList.remove('dragging'); takeFile(e.dataTransfer.files[0]); });
+
+(async () => {
+  if (MODE === 'rest') {
+    if (!getKey()) return signIn();
+    try { await rest.get(); render(); } catch (e) { if (!e.quiet) { status(e.message); $('#app').innerHTML = ''; } }
+    return;
+  }
+  readSeed();
+  if (seedRows.length) { rows = seedRows.slice(); seedMode = true; imports = [SEED_DS()]; }
+  render();
+  const conn = setTimeout(() => { if (seedMode && !db) { const s = $('#status'); s.hidden = false; s.textContent = 'Connecting…'; } }, 4000);
+  db = await getDb();
+  clearTimeout(conn);
+  if (db) { try { await load(); } catch (e) { status('Saved history could not be read (' + (e.code || 'error') + '). Dropped files are analyzed for this visit only.'); db = null; } }
+  if (seedMode) seedBanner();
+  render();
+})();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+node_modules/
+.vercel/
+.env*
+*.bak
+dist/
+/index.html
+src/history-2025-2026.json
+src/hr-2026-11-16.json

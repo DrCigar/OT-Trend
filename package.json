@@ -1,0 +1,11 @@
+{
+  "name": "ot-trend-analysis",
+  "private": true,
+  "type": "module",
+  "description": "POS360 Supply Chain Ops overtime trend tool for the Deployments Team: drop Bamboo timesheet exports, see OT over time. Static page in public/, API under /api on Neon or Vercel Blob.",
+  "scripts": { "build:page": "node build.mjs" },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.0.2",
+    "@vercel/blob": "^2.8.2"
+  }
+}
